@@ -1,0 +1,39 @@
+# ===== 依赖（不要提交，体积大且可重新安装） =====
+node_modules/
+.server/node_modules/
+.web/node_modules/
+.npmcache/
+
+# ===== 环境变量 / 密钥（千万不要提交！含数据库密码、JWT密钥） =====
+.env
+.env.*
+!.env.example
+
+# ===== 构建产物（前端 npm run build 生成） =====
+dist/
+build/
+*.local
+
+# ===== 日志() =====
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ===== 操作系统 / 编辑器文件 =====
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
+
+# ===== 运行时 / 缓存 =====
+*.pid
+.cache/
+coverage/
+
+# ===== npm 在环境变量缺失时误建的字面量目录(沙箱/CI常见) =====
+%APPDATA%/
+npm-cache/
+docs

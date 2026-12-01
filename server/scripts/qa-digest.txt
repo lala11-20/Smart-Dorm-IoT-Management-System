@@ -1,0 +1,103 @@
+T00-1 | 预检 | 服务健康检查 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"ok","data":{"time":"2026-11-10T10:59:00.432Z"}} | 
+T00-2 | 预检 | 数据库连通与版本 | 通过 | HTTP=null body=null | VERSION=8.0.46 | 
+T00-3 | 预检 | 演示账号登录解析 | 通过 | HTTP=null body=null | admin=OK(tokenLen=183,role=admin); manager=OK(tokenLen=188,role=manager,候选#0); stu001=OK(tokenLen=187,role=student,候选#0) | NOTE:候选序号仅表示口令字典命中位置，不代表明文
+T01-1 | F01 登录注册 | 正确口令登录 | 通过 | HTTP=200 body=0 | HTTP 200 / status=0 / message="登录成功" / data.token 长度=3段、183字符 / role=admin | 
+T01-2 | F01 登录注册 | 错误口令登录 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"密码错误","data":null} | 
+T01-3 | F01 登录注册 | manager / stu001 角色识别 | 通过 | HTTP=null body=null | manager.role=manager; stu001.role=student | 
+T01-4 | F01 登录注册 | /api/me 无 token | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"未登录，请先登录","data":null} | 
+T01-5 | F01 登录注册 | /api/me 有效 token | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"ok","data":{"id":1,"username":"admin","role":"admin","real_name":"系统管理员","student_id":null,"dorm_room_id":null}} | 
+T01-6 | F01 登录注册 | /api/me 无效 token | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"登录已过期，请重新登录","data":null} | 
+T01-7 | F01 登录注册 | 无 token 访问业务接口 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"未登录，请先登录","data":null} | 
+T01-8 | F01 登录注册 | 口令存储非明文 | 通过 | HTTP=null body=null | username=admin / password 前缀=$2a$10$***（长度60） | 
+T02-1 | F02 监控大屏 | 大屏汇总接口可用性 | 通过 | HTTP=200 body=0 | HTTP 200 / status=0 / 六项=buildingCount:4,roomCount:6,studentCount:8,alertCount:704,repairCount:1,unpaidCount:7 / recentAlerts=8条 | 
+T02-2 | F02 监控大屏 | 六项统计与 DB 实际计数逐项比对 | 通过 | HTTP=200 body=0 | buildingCount: 接口=4 / DB前=4 / DB后=4 一致 ; roomCount: 接口=6 / DB前=6 / DB后=6 一致 ; studentCount: 接口=8 / DB前=8 / DB后=8 一致 ; alertCount: 接口=704 / DB前=704 / DB后=704 一致 ; repairCount: 接口=1 / DB前=1 / DB后=1 一致 ; unpaidCount: 接口=7 / DB前=7 / DB后=7 一致 | NOTE:IoT 模拟器每 15s 上报可能新增 open 告警，故采用请求前/后 DB 值区间比对
+T02-3 | F02 监控大屏 | 聚合值 JS 类型回归（DEF-02） | 通过 | HTTP=200 body=0 | avgTemp=24.421622(typeof number) ; avgHum=55.081156(typeof number) ; avgPm=49.0938(typeof number) ; avgCo2=822.244(typeof number) ; water=763.87(typeof number) ; electricity=2281.49(typeof number) / toFixed 可调用=true | 
+T02-4 | F02 监控大屏 | 环境均值与今日能耗与 DB 聚合比对 | 通过 | HTTP=null body=null | env.avgTemp 接口=24.42 DB=24.42 ; energy.water 接口=763.87 DB=763.87 ; energy.electricity 接口=2281.49 DB=2281.49 | NOTE:模拟器持续写入，允许 1.5 以内实时波动；数值为真实查询值
+T02-5 | F02 监控大屏 | 最新告警列表与 DB 比对 | 通过 | HTTP=null body=null | 接口 recentAlerts=8条 / DB LIMIT 8=8条 / 含楼栋+房间号=8条 / 首条=2号宿舍楼102 非法刷卡 | 
+T04-1 | F04 环境监测 | 各房间最新环境值 | 通过 | HTTP=200 body=0 | HTTP 200 / 记录数=6 / 首条={"id":5963,"room_id":1,"temperature":"20.60","humidity":"65.50","pm25":11,"co2":847,"recorded_at":"2026-11-10T10:58:47.000Z","room_no":"101","buildingName":"1号宿舍楼"} | 
+T04-2 | F04 环境监测 | 24 小时环境趋势 | 通过 | HTTP=200 body=0 | HTTP 200 / 采样数=512 / 时间升序=true / 首条温度=21.00 末条温度=20.60 | 
+T04-3 | F04 环境监测 | 缺少 roomId 参数校验 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"缺少 roomId","data":null} | 
+T05-1 | F05 能耗监测 | 今日各房间能耗 | 通过 | HTTP=200 body=0 | HTTP 200 / 记录数=6 / 首条={"room_id":1,"water":"126.03","electricity":"366.26","room_no":"101","buildingName":"1号宿舍楼"} | 
+T05-2 | F05 能耗监测 | 按日能耗历史 | 通过 | HTTP=200 body=0 | HTTP 200 / 天数=2 / 首条={"water":"118.88","electricity":"370.92","recorded_date":"2026-11-02T16:00:00.000Z"} / 末条={"water":"126.03","electricity":"366.26","recorded_date":"2026-11-09T16:00:00.000Z"} | 
+T05-3 | F05 能耗监测 | 缺少 roomId 参数校验 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"缺少 roomId","data":null} | 
+T05-4 | F05 能耗监测 | 水电费用折算 | 通过 | HTTP=null body=null | 存储过程返回 2 行 / 首行 recorded_date=Tue Nov 03 water=118.88 electricity=370.92 fee=579.19 / 按单价复算=579.19 | 
+T06-1 | F06 安防监控 | 门禁流水查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 记录数=20 / 首条 result=granted card_no=RFID0006 | 
+T06-2 | F06 安防监控 | 摄像头状态查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 摄像头数=4 / 首条={"id":1,"building_id":1,"name":"1号楼-大门","rtsp":null,"status":"online","buildingName":"1号宿舍楼"} | 
+T06-3 | F06 安防监控 | 合法 RFID 卡号列表 | 通过 | HTTP=200 body=0 | HTTP 200 / 卡数=8 / 前3张=RFID0001,RFID0002,RFID0003 | 
+T06-4 | F06 安防监控 | cards 接口需登录态 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"未登录，请先登录","data":null} | 
+T03-1 | F03 基础管理 | 楼栋列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 楼栋数=5 / 明细=1号宿舍楼(3间),2号宿舍楼(2间),3号宿舍楼(1间),5号宿舍楼(0间) | 
+T03-2 | F03 基础管理 | 房间列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 房间总数=7(其中演示房间=6) / 首条={"id":1,"building_id":1,"room_no":"101","floor":1,"capacity":4,"occupied":3,"buildingName":"1号宿舍楼"} | 
+T03-3 | F03 基础管理 | 按楼栋筛选房间 | 通过 | HTTP=200 body=0 | HTTP 200 / 返回=3条 / DB=3条 / 全部 building_id=1？true | 
+T03-4 | F03 基础管理 | 学生列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 总行数=9 / 演示学生=8 / 首条={"id":8,"student_no":"2023008","name":"孙丽","gender":"女","phone":"13800000008","class_name":"软件2302","dorm_room_id":5,"bed_no":3,"status":"在读","avatar":null,"rfid_card":"RFID0008","room_no":"102","buildingName":"2号宿舍楼"} | 
+T03-5 | F03 基础管理 | 学生关键字检索 | 通过 | HTTP=200 body=0 | HTTP 200 / 命中=1条 / 姓名=张伟 | 
+T03-6 | F03 基础管理 | 隔离测试数据准备（增） | 通过 | HTTP=null body=null | 建楼栋 status=0 id=7 ; 建房间 status=0 id=9 ; 建学生 status=0 id=12 ; 设置学生状态=在读 且绑定测试卡 / DB: 楼栋=TEST_QA_楼栋 房间=TEST-901(occupied=1) 学生=TEST_学生甲(在读,TEST_RFID_QA_01) | 
+T03-7 | F03 基础管理 | 楼栋信息修改（改） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"更新成功","data":null} / DB={"name":"TEST_QA_楼栋_改","gender":"女","floor_count":8,"manager":"TEST_QA2"} | 
+T03-8 | F03 基础管理 | 学生信息修改（改） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"更新成功","data":null} / DB name=TEST_学生甲_改 class=TEST班2 | 
+T07-1 | F07 智能预警 | 告警列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 告警总数=706 / 按类型={"非法刷卡":278,"违规用电":109,"火灾预警":97,"夜不归宿":116,"长时间滞留":106} | 
+T07-2 | F07 智能预警 | 按状态筛选告警 | 通过 | HTTP=200 body=0 | HTTP 200 / 返回=704条 / DB open=704条 / 全部 open？true | 
+T07-3 | F07 智能预警 | 告警处理流转（独立数据） | 通过 | HTTP=200 body=0 | 插入告警 id=712 / HTTP 200 / {"status":0,"message":"已处理","data":null} / DB status=resolved handled_by=TEST_QA handled_at=已填充 / 已删除 | 
+T07-4 | F07 智能预警 | 学生越权处理告警 | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"权限不足：角色 [student] 无权执行 POST 操作","data":null} | NOTE:注：业务失败以响应体 status 字段表达，HTTP 状态码仍为 200
+T08-1 | F08 报修管理 | 报修列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 报修单数=2 / 首条={"id":4,"room_id":1,"student_id":null,"category":"水电","description":"","status":"pending","handler":null,"resolved_at":null,"created_at":"2026-11-10T10:12:33.000Z","room_no":"101","buildingName":"1号宿舍楼","studentName":null} | 
+T08-2 | F08 报修管理 | 按状态筛选报修 | 通过 | HTTP=200 body=0 | HTTP 200 / 返回=1条 / 全部 pending？true | 
+T08-3 | F08 报修管理 | 提交报修（独立数据） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"提交成功","data":{"id":6}} / DB id=6 status=pending | 
+T08-4 | F08 报修管理 | 报修受理状态流转 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"更新成功","data":null} / DB status=processing handler=TEST_QA | 
+T08-5 | F08 报修管理 | 报修完结 + 触发器自动填时间 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"已处理","data":null} / DB status=resolved resolved_at=已自动填充 handler=TEST_QA | 
+T08-6 | F08 报修管理 | 删除报修（清理） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"删除成功","data":null} / DB 残留=0 | 
+T09-1 | F09 卫生检查 | 卫生检查历史查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 记录数=2 / 首条 score=78 | 
+T09-2 | F09 卫生检查 | 新增检查记录（独立数据） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"添加成功","data":null} / DB id=4 score=95 | 
+T09-3 | F09 卫生检查 | CHECK 约束拒绝非法分数（API 层） | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"添加失败：Check constraint 'ck_hygiene_score' is violated.","data":null} | 
+T09-4 | F09 卫生检查 | CHECK 约束拒绝非法分数（DB 层） | 通过 | HTTP=null body=null | 错误码=ER_CHECK_CONSTRAINT_VIOLATED / 判定为 CHECK 违例=true | 
+T09-5 | F09 卫生检查 | 删除检查记录（清理） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"删除成功","data":null} / DB 残留=0 | 
+T10-1 | F10 访客登记 | 访客列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 记录数=1 | 
+T10-2 | F10 访客登记 | 来访登记（独立数据） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"登记成功","data":null} / DB id=3 leave_time=NULL register_by=stu001 | 
+T10-3 | F10 访客登记 | 离开登记 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"已记录离开","data":null} / DB leave_time=已填充 | 
+T10-4 | F10 访客登记 | 删除访客（清理） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"删除成功","data":null} / DB 残留=0 | 
+T11-1 | F11 水电缴费 | 账单列表查询 | 通过 | HTTP=200 body=0 | HTTP 200 / 账单数=9 / 首条={"id":9,"room_id":6,"bill_month":"2026-11","water_fee":"569.52","electric_fee":"342.87","total":"912.39","status":"paid","paid_at":"2026-11-10T10:12:48.000Z","room_no":"301","buildingName":"3号宿舍楼"} | 
+T11-2 | F11 水电缴费 | 欠费筛选与视图一致性 | 通过 | HTTP=200 body=0 | HTTP 200 / 接口=7条 / 视图 v_unpaid_bills=7条 / 全部 unpaid？true | 
+T11-3 | F11 水电缴费 | 缴费流转 + 触发器 + 原值恢复 | 通过 | HTTP=200 body=0 | 账单 id=1 原 status=unpaid paid_at=NULL / HTTP 200 / {"status":0,"message":"缴费成功","data":null} / 缴费后 status=paid paid_at=已自动填充 / 恢复后 status=unpaid paid_at=NULL | 
+T11-4 | F11 水电缴费 | 月度账单批量生成（隔离月份） | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"已生成 2030-02 账单（7 间）","data":null} / 生成=7条 / 房间数=7 / 清理后残留=0 | NOTE:使用 2030-02 隔离月份，不触碰演示账单
+T12-1 | F12 设备上报 | 缺失 X-Device-Key 被拒 | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"设备鉴权失败：X-Device-Key 缺失或无效","data":null} | NOTE:实测 HTTP 状态码为 200，鉴权失败由响应体 status 字段表达（见缺陷/风险 QA-R01）
+T12-2 | F12 设备上报 | 错误 X-Device-Key 被拒 | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"设备鉴权失败：X-Device-Key 缺失或无效","data":null} | 
+T12-3 | F12 设备上报 | env 报文落库 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"上报成功","data":{"deviceId":"TEST_QA_ENV","roomId":9,"type":"env","recordId":5969,"note":"超阈值告警由数据库触发器自动生成"}} / DB id=5969 temp=22.50 hum=51.20 pm25=33 co2=610 | 
+T12-4 | F12 设备上报 | energy 报文按当日累加落库 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"上报成功","data":{"deviceId":"TEST_QA_KWH","roomId":9,"type":"energy","note":"已按房间+当日累加"}} / DB 前 water=0 elec=0 → 后 water=1.23 elec=4.56 / 增量=1.23,4.56 | NOTE:模拟器每 15s 也会向该房间累加能耗，故按「增量不小于本次上报量」判定
+T06-5 | F06 安防监控 | RFID 合法卡放行并写门禁记录 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"放行","data":{"granted":true,"cardNo":"TEST_RFID_QA_01","studentName":"TEST_学生甲_改","reason":"卡号与房间匹配"}} / DB granted 记录数=1 | 
+T06-6 | F06 安防监控 | RFID 非法卡拒绝并联动告警 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"拒绝并已生成告警","data":{"granted":false,"cardNo":"TEST_INVALID_9999","studentName":null,"reason":"卡号无效或非本房间学生"}} / DB denied 记录=1 / 联动非法刷卡告警=1（已清理） | 
+T12-5 | F12 设备上报 | 统一上报入口 access 报文 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"上报成功","data":{"deviceId":"TEST_QA_RFID","roomId":9,"type":"access","granted":true,"cardNo":"TEST_RFID_QA_01","studentName":"TEST_学生甲_改","reason":"卡号与房间匹配"}} | 
+T12-6 | F12 设备上报 | 缺少 type/roomId 校验 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"缺少 type 或 roomId","data":null} | 
+T12-7 | F12 设备上报 | 未知上报类型校验 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"上报失败：未知上报类型: TEST_unknown","data":null} | 
+T12-8 | F12 设备上报 | 不存在的房间校验 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"房间不存在：999999","data":null} | 
+T12-9 | F12 设备上报 | 模拟器实时上报链路 | 通过 | HTTP=null body=null | 近2分钟 env_record=49条 / access_record=29条 / 模拟器配置 enabled=true interval=15000ms | 
+T06-7 | F06 安防监控 | 前端刷卡演示端点 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"识别成功，门禁放行","data":{"granted":true,"cardNo":"TEST_RFID_QA_01","studentName":"TEST_学生甲_改","reason":"卡号与房间匹配"}} | 
+TR-1 | RBAC 角色权限 | student 执行 PUT /api/students/999999 | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"权限不足：角色 [student] 无权执行 PUT 操作","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-2 | RBAC 角色权限 | manager 执行 PUT /api/students/999999 | 通过 | HTTP=200 body=0 | HTTP 200 / body.status=0 / {"status":0,"message":"更新成功","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-3 | RBAC 角色权限 | student 执行 DELETE /api/repairs/999999 | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"权限不足：角色 [student] 无权执行 DELETE 操作","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-4 | RBAC 角色权限 | manager 执行 DELETE /api/repairs/999999 | 通过 | HTTP=200 body=0 | HTTP 200 / body.status=0 / {"status":0,"message":"删除成功","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-5 | RBAC 角色权限 | student 执行 DELETE /api/dorms/buildings/999999 | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"权限不足：角色 [student] 无权执行 DELETE 操作","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-6 | RBAC 角色权限 | admin 执行 DELETE /api/dorms/buildings/999999 | 通过 | HTTP=200 body=0 | HTTP 200 / body.status=0 / {"status":0,"message":"删除成功","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-7 | RBAC 角色权限 | student 执行 POST /api/payments/999999/pay | 通过 | HTTP=200 body=0 | HTTP 200 / body.status=0 / {"status":0,"message":"缴费成功","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-8 | RBAC 角色权限 | student 执行 POST /api/alerts/1/resolve | 通过 | HTTP=200 body=403 | HTTP 200 / body.status=403 / {"status":403,"message":"权限不足：角色 [student] 无权执行 POST 操作","data":null} | NOTE:目标 id=999999 为不存在的记录，放行用例仅验证 RBAC 策略而非真实改动
+TR-10 | RBAC 角色权限 | 不存在记录的写操作影响行数核对 | 通过 | HTTP=200 body=0 | HTTP 200 / {"status":0,"message":"更新成功","data":null} / DB 该 id 行数 前=0 后=0 → 实际影响行数=0 | NOTE:风险 QA-R02：接口未校验 affectedRows，对不存在记录仍返回「更新成功」；本用例为取证，结论按「现象复现」判定
+TR-9 | RBAC 角色权限 | 无 token 写操作 | 通过 | HTTP=200 body=1 | HTTP 200 / {"status":1,"message":"未登录，请先登录","data":null} | 
+TD-1 | 数据库对象 | 13 张基础表 | 通过 | HTTP=null body=null | 表数=13 / access_record,alert,camera,dorm_building,dorm_room,energy_record,env_record,hygiene_check,payment,repair,student,sys_user,visitor | 
+TD-2 | 数据库对象 | 视图/触发器/存储过程/外键/CHECK 数量 | 通过 | HTTP=null body=null | 视图=6 / 触发器=6 / 存储过程=3 / 外键=14 / CHECK=4 | 
+TD-3 | 数据库对象 | 6 个视图均可查询 | 通过 | HTTP=null body=null | v_env_latest=7行 ; v_room_env=7行 ; v_room_status=7行 ; v_unpaid_bills=7行 ; v_open_alerts=704行 ; v_student_dorm=9行 | 
+TD-4 | 数据库对象 | v_room_status 外模式字段 | 通过 | HTTP=null body=null | 列=building_name,room_id,room_no,floor,capacity,occupied,temperature,humidity,pm25,co2,env_time,open_alerts,unpaid_total / 首行 building_name=1号宿舍楼 room=101 open_alerts=90 unpaid_total=1010.48 | 
+TD-5 | 数据库对象 | CHECK ck_env_temp 拒绝非法温度 | 通过 | HTTP=null body=null | 错误码=ER_CHECK_CONSTRAINT_VIOLATED / CHECK 违例=true | 
+TD-6 | 数据库对象 | 外键 fk_env_room 拒绝孤儿记录 | 通过 | HTTP=null body=null | 错误码=ER_NO_REFERENCED_ROW_2 / 外键拒绝=true | 
+TD-7 | 数据库对象 | 触发器 trg_env_ai_alert 高温自动生成火灾预警 | 通过 | HTTP=null body=null | 插入前告警=0 / 插入后告警=1 / 首条={"id":714,"type":"火灾预警","level":"danger","message":"房间9 温度/CO₂ 超阈值，疑似火情","status":"open"} | 
+TD-8 | 数据库对象 | 触发器 10 分钟去重 | 通过 | HTTP=null body=null | 同房间同类型近10分钟火灾预警数=1 | 
+TD-9 | 数据库对象 | 触发器 trg_student_ai/ad 自动维护 occupied | 通过 | HTTP=null body=null | 入住后 occupied=1 / 删除 TEST_ 学生后 occupied=0 | NOTE:该用例删除的 TEST_ 学生是本次隔离数据，清理阶段仍会统一复核
+TD-10 | 数据库对象 | 存储过程 sp_close_stale_alerts（不破坏数据） | 通过 | HTTP=null body=null | @affected=0 | 
+TD-11 | 数据库对象 | 存储过程 sp_generate_monthly_bills（隔离月份） | 通过 | HTTP=null body=null | @cnt=1 / 账单 water_fee=30.00 electric_fee=12.00 total=42.00 status=unpaid | 
+TD-12 | 数据库对象 | 对象名清单核对 | 通过 | HTTP=null body=null | 视图=v_env_latest,v_open_alerts,v_room_env,v_room_status,v_student_dorm,v_unpaid_bills ; 触发器=trg_env_ai_alert,trg_payment_bu,trg_repair_bu,trg_student_ad,trg_student_ai,trg_student_au ; 存储过程=sp_close_stale_alerts,sp_generate_monthly_bills,sp_room_energy_report | 
+TG-1 | 回归专项 | DEF-01 登录 token 取值 | 通过 | HTTP=200 body=0 | login.vue 含 res.data.token=true / 写入 sessionStorage=true / 用该 token 调 /api/me: HTTP 200 status=0 | 
+TG-2 | 回归专项 | DEF-02 聚合值类型 | 通过 | HTTP=200 body=0 | HTTP 200 / avgTemp:number , avgHum:number , avgPm:number , avgCo2:number , water:number , electricity:number | 
+TG-3 | 回归专项 | DEF-03 /api/me 鉴权中间件 | 通过 | HTTP=200 body=0 | 无token status=1 ; 有效token status=0(role=admin) ; 无效token status=1 | 
+TB-1 | 构建与静态 | server 全量 node --check | 通过 | HTTP=null body=null | 检查文件数=23 / 语法错误=0 / 耗时=2877ms | 
+TB-2 | 构建与静态 | Vue SFC 编译校验 | 通过 | HTTP=null body=null | 编译 .vue 文件数=15 / 编译错误=0 / 耗时=194ms | 
+TB-3 | 构建与静态 | web 目录 npm run build | 通过 | HTTP=null body=null | exit code=0 / 真实耗时=37139ms(37.1s) / 构建成功标志=true / dist 存在=true / 警告行数=8 / 警告摘录=WARNING  Compiled with 2 warnings18:59:42 | warning | warning | (node:13280) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated. | (Use `node --trace-deprecation ...` to show where the warning was created) | (node:9516) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated. | (Use `node --trace-deprecation ...` to show where the warning was created) | (node:6948) [DEP0180] DeprecationWarning: fs.Stats constructor is deprecated. | 
+TB-4 | 构建与静态 | 浏览器端兼容性测试（未执行） | 阻塞 | HTTP=null body=null | 本次未启动 8080 前端服务，环境无浏览器自动化工具，故未执行浏览器端 UI/兼容性测试；前端正确性由 TB-2（SFC 编译）与 TB-3（生产构建）以及全部接口级用例覆盖 | NOTE:阻塞（如实标注）：该项本次未实测，不计入通过
+TC-1 | 清理复核 | TEST_ 隔离数据全部清除 | 通过 | HTTP=null body=null | dorm_building=0 , dorm_room=0 , student=0 , alert=0 , hygiene_check=0 , visitor=0 , repair=0 , access_record=0 , payment=0 / 合计残留=0 | 
+TC-2 | 清理复核 | 演示数据计数未受影响 | 通过 | HTTP=null body=null | 测试前初始快照: 楼栋=4 房间=6 学生=8 / 清理后: 楼栋=4 房间=6 学生=8 演示账号=3 / 与测试前一致=true / 注：库内初始即存在 4 栋楼（第 4 栋为 id=5「5号宿舍楼」、0 间房），为测试前既有数据，非本次新增 | NOTE:报告历史值「3 栋楼」与实测不符，见缺陷/风险 QA-R03；本次测试未改动该既有记录
+TC-3 | 清理复核 | 账单状态原值恢复复核 | 通过 | HTTP=null body=null | id=1 status=unpaid paid_at=NULL / 全部恢复=true | 
+TC-4 | 清理复核 | 清理后最终真实基线（供报告引用） | 通过 | HTTP=null body=null | 楼栋=4 / 房间=6 / 学生=8 / open告警=706 / 待处理报修=1 / 欠费账单=7 ; v_room_status=6 , v_unpaid_bills=7 , v_open_alerts=706 , v_student_dorm=8 ; status=paid 但 paid_at 为空的账单=1 | NOTE:本行为测量型用例（记录真实值，不做通过/失败断言）；paid 无时间戳属演示数据不一致，见缺陷/风险 QA-R05
